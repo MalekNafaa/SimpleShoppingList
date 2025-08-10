@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ product.name }} - Simple Shop{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        {% if product.image %}
+        <img src="{{ product.image.url }}" alt="{{ product.name }}" class="img-fluid rounded">
+        {% else %}
+        <div class="bg-light d-flex align-items-center justify-content-center" style="height: 400px; width: 100%;">
+            <span class="text-muted">No image available</span>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-md-6">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'shop:product_list' %}">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ product.name }}</li>
+            </ol>
+        </nav>
+        
+        <h1 class="mb-3">{{ product.name }}</h1>
+        <p class="h3 text-primary mb-4">${{ product.price }}</p>
+        
+        <div class="mb-4">
+            <h5>Description</h5>
+            <p class="text-muted">
+                {{ product.description|linebreaks }}
+            </p>
+        </div>
+        
+        <div class="d-flex align-items-center mb-4">
+            <div class="input-group me-3" style="max-width: 150px;">
+                <button class="btn btn-outline-secondary" type="button" id="decrease-qty">-</button>
+                <input type="number" class="form-control text-center" value="1" min="1" id="product-quantity">
+                <button class="btn btn-outline-secondary" type="button" id="increase-qty">+</button>
+            </div>
+            
+            <form action="{% url 'shop:add_to_cart' product.id %}" method="post" class="d-inline" id="add-to-cart-form">
+                {% csrf_token %}
+                <input type="hidden" name="quantity" value="1" id="quantity-input">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="bi bi-cart-plus"></i> Add to Cart
+                </button>
+            </form>
+        </div>
+        
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex">
+                    <div class="me-3">
+                        <i class="bi bi-truck text-primary" style="font-size: 2rem;"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-1">Free Shipping</h6>
+                        <p class="text-muted small mb-0">On orders over $50</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if related_products %}
+<div class="row mt-5">
+    <div class="col-12">
+        <h4 class="mb-4">You may also like</h4>
+        <div class="row">
+            {% for product in related_products %}
+            <div class="col-md-3 col-sm-6 mb-4">
+                <div class="card h-100">
+                    <a href="{{ product.get_absolute_url }}">
+                        {% if product.image %}
+                        <img src="{{ product.image.url }}" class="card-img-top product-img" alt="{{ product.name }}">
+                        {% else %}
+                        <div class="bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                            <span class="text-muted">No image</span>
+                        </div>
+                        {% endif %}
+                    </a>
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <a href="{{ product.get_absolute_url }}" class="text-decoration-none text-dark">
+                                {{ product.name }}
+                            </a>
+                        </h5>
+                        <p class="card-text text-muted">{{ product.category.name }}</p>
+                        <p class="h5 text-primary">${{ product.price }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Handle quantity buttons
+    $('#increase-qty').on('click', function() {
+        const $input = $('#product-quantity');
+        let value = parseInt($input.val());
+        $input.val(value + 1);
+        $('#quantity-input').val(value + 1);
+    });
+    
+    $('#decrease-qty').on('click', function() {
+        const $input = $('#product-quantity');
+        let value = parseInt($input.val());
+        if (value > 1) {
+            $input.val(value - 1);
+            $('#quantity-input').val(value - 1);
+        }
+    });
+    
+    // Update hidden input when quantity changes
+    $('#product-quantity').on('change', function() {
+        let value = parseInt($(this).val());
+        if (isNaN(value) || value < 1) {
+            value = 1;
+            $(this).val(1);
+        }
+        $('#quantity-input').val(value);
+    });
+});
+</script>
+{% endblock %}

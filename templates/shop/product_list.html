@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+
+{% block title %}Products - Simple Shop{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Cart Sidebar Styling */
+    #cart-content {
+        max-height: calc(100vh - 200px);
+        overflow-y: auto;
+    }
+    
+    /* Product Card Styling */
+    .product-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: 1px solid rgba(0,0,0,0.1);
+    }
+    
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .product-img {
+        height: 150px;
+        object-fit: cover;
+        width: 100%;
+    }
+    
+    /* Make the cart sticky on larger screens */
+    @media (min-width: 768px) {
+        .sticky-sidebar {
+            position: sticky;
+            top: 20px;
+        }
+    }
+    
+    /* Custom scrollbar for cart */
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 3px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+        background: #555;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Cart Sidebar (4/12) -->
+    <div class="col-md-4 col-lg-3 mb-4">
+        <div class="card h-100 sticky-sidebar">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Your Cart</h5>
+            </div>
+            <div class="card-body p-0" id="cart-content">
+                {% include 'shop/partials/cart_content.html' %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Products (8/12) -->
+    <div class="col-md-8 col-lg-9">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="h4 mb-0">Products</h2>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'shop:product_list' %}" 
+                   class="btn btn-sm {% if not current_category %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                    All
+                </a>
+                {% for category in categories %}
+                <a href="{% url 'shop:product_list_by_category' category.slug %}" 
+                   class="btn btn-sm {% if current_category == category.slug %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                    {{ category.name }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    
+        <div class="row">
+            {% if object_list %}
+                {% for product in object_list %}
+                <div class="col-6 col-md-4 col-lg-3 mb-4">
+                    <div class="card h-100 product-card">
+                        <div class="position-relative">
+                            {% if product.image %}
+                            <a href="{{ product.get_absolute_url }}">
+                                <img src="{{ product.image.url }}" class="card-img-top product-img" alt="{{ product.name }}">
+                            </a>
+                            {% else %}
+                            <div class="bg-light d-flex align-items-center justify-content-center" style="height: 150px;">
+                                <span class="text-muted">No image</span>
+                            </div>
+                            {% endif %}
+                            <form action="{% url 'shop:add_to_cart' product.id %}" method="post" class="position-absolute top-0 end-0 m-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="quantity" value="1">
+                                <button type="button" onclick="addToCart({{ product.id }}, this)" class="btn btn-primary btn-sm rounded-circle" title="Add to cart" style="width: 32px; height: 32px; padding: 0;">
+                                    <i class="bi bi-cart-plus"></i>
+                                </button>
+                            </form>
+                        </div>
+                        <div class="card-body p-2">
+                            <h6 class="card-title mb-1 text-truncate">{{ product.name }}</h6>
+                            <p class="card-text text-muted small mb-1">{{ product.category.name }}</p>
+                            <p class="card-text fw-bold mb-2">${{ product.price }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="col-12">
+                    <div class="alert alert-info">No products found.</div>
+                </div>
+            {% endif %}
+        </div>
+                {% if is_paginated %}
+            <nav aria-label="Page navigation" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1" aria-label="First">
+                                <span aria-hidden="true">&laquo;&laquo;</span>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                    {% endif %}
+                    
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if page_obj.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}" aria-label="Last">
+                                <span aria-hidden="true">&raquo;&raquo;</span>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Function to add item to cart
+function addToCart(productId, button) {
+    const form = button.closest('form');
+    const csrftoken = form.querySelector('[name=csrfmiddlewaretoken]').value;
+    const formData = new FormData(form);
+    
+    // Disable button to prevent double clicks
+    button.disabled = true;
+    
+    fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update the cart content
+            document.getElementById('cart-content').innerHTML = data.cart_html;
+            // Show success message
+            showNotification(data.message || 'Item added to cart!', 'success');
+            // Update cart count in the header if it exists
+            updateCartCount(data.cart_count);
+        } else {
+            showNotification('Error adding item to cart: ' + (data.error || 'Unknown error'), 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('An error occurred. Please try again.', 'danger');
+    })
+    .finally(() => {
+        // Re-enable button
+        button.disabled = false;
+    });
+}
+
+// Function to update cart count in the header
+function updateCartCount(count) {
+    const cartCount = document.getElementById('cart-count');
+    if (cartCount) {
+        cartCount.textContent = count;
+    }
+}
+
+// Show notification
+function showNotification(message, type = 'success') {
+    // Remove any existing notifications
+    document.querySelectorAll('.alert-notification').forEach(el => el.remove());
+    
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type} alert-dismissible fade show position-fixed bottom-0 end-0 m-3 alert-notification`;
+    notification.role = 'alert';
+    notification.style.zIndex = '1100';
+    notification.style.maxWidth = '350px';
+    notification.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    `;
+    document.body.appendChild(notification);
+    
+    // Auto-remove after 3 seconds
+    setTimeout(() => {
+        notification.remove();
+    }, 3000);
+}
+
+// Initialize cart functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Delegate events for dynamic content
+    document.addEventListener('click', function(e) {
+        // Handle quantity increase/decrease
+        if (e.target.closest('.update-quantity')) {
+            e.preventDefault();
+            const button = e.target.closest('.update-quantity');
+            const itemId = button.dataset.itemId;
+            const action = button.dataset.action;
+            const input = document.querySelector(`.quantity-input[data-item-id="${itemId}"]`);
+            let quantity = parseInt(input.value);
+            
+            if (action === 'increase') {
+                quantity += 1;
+            } else if (action === 'decrease' && quantity > 1) {
+                quantity -= 1;
+            }
+            
+            if (quantity > 0 && quantity !== parseInt(input.value)) {
+                input.value = quantity;
+                updateCartItem(itemId, quantity);
+            }
+        }
+        
+        // Handle remove from cart
+        if (e.target.closest('.remove-from-cart')) {
+            e.preventDefault();
+            const button = e.target.closest('.remove-from-cart');
+            const itemId = button.dataset.itemId;
+            if (confirm('Are you sure you want to remove this item from your cart?')) {
+                removeFromCart(itemId, button);
+            }
+        }
+    });
+
+    // Handle direct input changes for quantity
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('quantity-input')) {
+            const input = e.target;
+            const itemId = input.dataset.itemId;
+            let quantity = parseInt(input.value);
+            
+            if (quantity < 1) {
+                quantity = 1;
+                input.value = 1;
+            }
+            
+            updateCartItem(itemId, quantity);
+        }
+    });
+});
+
+// Function to update cart item quantity via AJAX
+function updateCartItem(itemId, quantity) {
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    fetch(`/cart/update/${itemId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': csrftoken,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: `quantity=${quantity}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update the cart content
+            document.getElementById('cart-content').innerHTML = data.cart_html;
+            // Update cart count in the header if it exists
+            updateCartCount(data.cart_count);
+        } else {
+            showNotification('Error updating cart: ' + (data.error || 'Unknown error'), 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('An error occurred. Please try again.', 'danger');
+    });
+}
+
+// Function to remove item from cart
+function removeFromCart(itemId, button) {
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    fetch(`/cart/remove/${itemId}/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Update the cart content
+            document.getElementById('cart-content').innerHTML = data.cart_html;
+            // Update cart count in the header
+            updateCartCount(data.cart_count);
+            showNotification(data.message || 'Item removed from cart', 'success');
+        } else {
+            showNotification('Error removing item: ' + (data.error || 'Unknown error'), 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('An error occurred. Please try again.', 'danger');
+    });
+}
+</script>
+{% endblock %}
